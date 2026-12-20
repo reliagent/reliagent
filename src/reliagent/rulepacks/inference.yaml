@@ -1,0 +1,48 @@
+# Rules are data. Each rule names normalised signals from the catalog,
+# never raw metric names. A rule fires when every condition holds.
+#
+# ops: gt, gte, lt, lte, eq, ne
+# Thresholds are starting points, tuned later against the benchmark.
+
+rules:
+  - id: inference.queue_saturation
+    layer: inference
+    title: Requests are queuing in the inference server
+    when:
+      - {signal: inference.queue_waiting, op: gt, value: 10}
+      - {signal: inference.ttft_p95_seconds, op: gt, value: 2}
+    evidence: [inference.queue_waiting, inference.requests_running, inference.ttft_p95_seconds, inference.queue_time_p95_seconds]
+    explanation: >
+      More requests arrive than the server can start. They wait in the queue,
+      so time to first token grows even though the server reports no errors.
+    next_checks:
+      - Compare request rate now with the last 24 hours.
+      - Check max-num-seqs and replica count against demand.
+
+  - id: inference.kv_cache_pressure
+    layer: inference
+    title: KV cache is full and requests are being preempted
+    when:
+      - {signal: inference.kv_cache_usage, op: gte, value: 0.9}
+      - {signal: inference.preemptions_per_second, op: gt, value: 0}
+    evidence: [inference.kv_cache_usage, inference.preemptions_per_second, inference.requests_running]
+    explanation: >
+      The KV cache has no room for new tokens, so the server evicts running
+      requests and recomputes them later. Throughput falls and latency rises.
+    next_checks:
+      - Check prompt and output lengths for a recent change.
+      - Review gpu-memory-utilization and max-model-len.
+
+  - id: inference.slow_first_token_without_queue
+    layer: inference
+    title: First token is slow while the queue is empty
+    when:
+      - {signal: inference.ttft_p95_seconds, op: gt, value: 2}
+      - {signal: inference.queue_waiting, op: lte, value: 1}
+    evidence: [inference.ttft_p95_seconds, inference.queue_waiting, gpu.utilisation_percent]
+    explanation: >
+      Requests start at once but the first token still takes long. The cause
+      sits below the queue: prefill on long prompts, a slow GPU, or the host.
+    next_checks:
+      - Check prompt length for a recent change.
+      - Run the gpu and cross-layer rules for the same pods.

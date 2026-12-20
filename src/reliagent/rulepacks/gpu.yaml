@@ -1,0 +1,43 @@
+rules:
+  - id: gpu.xid_error
+    layer: gpu
+    title: GPU driver reported an Xid error
+    when:
+      - {signal: gpu.last_xid, op: gt, value: 0}
+    evidence: [gpu.last_xid, gpu.temperature_celsius, gpu.utilisation_percent]
+    explanation: >
+      The NVIDIA driver logged Xid {gpu.last_xid}. Codes 48, 63, 64, 74, 79,
+      94 and 95 usually mean a hardware or memory fault. 79 means the GPU fell
+      off the bus.
+    next_checks:
+      - Read the node kernel log for the full Xid line and the PCI bus ID.
+      - Cordon the node if the code points to hardware. Name the GPU, not only the node.
+
+  - id: gpu.memory_near_full
+    layer: gpu
+    title: GPU memory is almost full
+    when:
+      - {signal: gpu.memory_used_ratio, op: gte, value: 0.97}
+    evidence: [gpu.memory_used_ratio, inference.kv_cache_usage]
+    explanation: >
+      Framebuffer use is at the limit. A new model load or a burst of long
+      requests can fail with CUDA out-of-memory.
+    next_checks:
+      - Check the model server logs for out-of-memory errors.
+
+  # Cross-layer: the inference symptom and the GPU state point in
+  # different directions, which moves the cause off the GPU.
+  - id: cross.queue_with_idle_gpu
+    layer: cross
+    title: Requests queue while the GPU sits mostly idle
+    when:
+      - {signal: inference.queue_waiting, op: gt, value: 10}
+      - {signal: gpu.utilisation_percent, op: lt, value: 40}
+    evidence: [inference.queue_waiting, gpu.utilisation_percent, inference.requests_running]
+    explanation: >
+      The GPU has spare capacity, yet requests wait. The bottleneck is before
+      the GPU: a low concurrency limit, a CPU-bound scheduler or tokenizer, or
+      contention on the host thread that drives the GPU.
+    next_checks:
+      - Check CPU throttling and steal time on the model server pod.
+      - Check max-num-seqs against the queue depth.

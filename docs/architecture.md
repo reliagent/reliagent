@@ -53,4 +53,4 @@ Sources (existing tools, not ours)
 |---|---|
 | Jan 2027 | Port HolmesGPT evals 312 to 315 into `bench/`. vLLM and Dynamo signals. Readiness. MCP v0.1 |
 | Feb to Mar 2027 | Topology and per-request correlation. About ten rules. Cross-layer scenario: CPU contention on the vLLM driver thread. Validate on real GPUs. HolmesGPT, kagent and NVIDIA ops-agent integrations |
-| Apr 2027 | Public launch. Benchmark scores across models. Scenarios contributed to SREGym |
+| Apr 2027 | Version 1.0. Stable rule format. Benchmark scores across models. Scenarios contributed to SREGym |

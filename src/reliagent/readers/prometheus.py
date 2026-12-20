@@ -1,0 +1,38 @@
+"""Read-only reader for any Prometheus-compatible HTTP API.
+
+Works with Prometheus, Thanos, Mimir, VictoriaMetrics and OpenObserve's
+PromQL endpoint. Uses the standard library only, so it runs air-gapped
+with no extra packages.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import urllib.parse
+import urllib.request
+
+
+class PrometheusReader:
+    def __init__(self, base_url: str, timeout: float = 10.0, headers: dict[str, str] | None = None):
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+        self.headers = headers or {}
+
+    def query(self, promql: str) -> float | None:
+        """Run an instant query. Return the first value, or None if empty."""
+        url = f"{self.base_url}/api/v1/query?" + urllib.parse.urlencode({"query": promql})
+        req = urllib.request.Request(url, headers=self.headers)
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            body = json.load(resp)
+
+        if body.get("status") != "success":
+            raise RuntimeError(f"Prometheus error: {body.get('error', body)}")
+
+        result = body["data"]["result"]
+        if not result:
+            return None
+        # An aggregated query returns one series: [timestamp, "value"].
+        value = float(result[0]["value"][1])
+        # histogram_quantile returns NaN when there were no observations.
+        return None if math.isnan(value) else value

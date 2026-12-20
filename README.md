@@ -1,0 +1,63 @@
+# Reliagent
+
+Root cause for GPU and LLM inference. Open source. Runs air-gapped.
+
+Reliagent reads the telemetry you already collect and explains why an inference service is slow or failing. It joins inference-server signals (queue, time to first token, KV cache, preemptions) with GPU signals (utilisation, memory, Xid faults) and names the layer where the cause sits.
+
+It is not an agent and not an observability backend. It gives agents and engineers the GPU and inference knowledge they lack:
+
+- **Deterministic rules.** Every finding comes with its evidence values and a confidence score. No LLM is needed, so results repeat and run offline.
+- **Engine-neutral signals.** Rules use normalised names such as `inference.queue_waiting`. The catalog maps them to vLLM, SGLang, Dynamo, DCGM and AMD metrics.
+- **Readiness check.** Before any diagnosis, Reliagent reports which signals exist and which rules can run.
+- **Works with your agent.** An MCP server exposes the tools to HolmesGPT, kagent, NVIDIA's ops agent, Claude and others.
+- **Benchmark.** Replayable GPU and inference incidents with known root causes, to score any AI SRE agent.
+
+Status: early development. The interfaces will change.
+
+## Quick start
+
+```bash
+pip install -e ".[mcp]"
+
+# Which GPU and inference signals does my Prometheus have?
+reliagent readiness --prometheus http://prometheus:9090 --selector 'namespace="llm"'
+
+# Why is inference slow?
+reliagent diagnose --prometheus http://prometheus:9090 --selector 'namespace="llm"'
+
+# Serve the tools to an agent over MCP (stdio)
+RELIAGENT_PROMETHEUS_URL=http://prometheus:9090 reliagent mcp
+```
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `src/reliagent/catalog/signals.yaml` | Normalised signals and the PromQL to read each one, per engine |
+| `src/reliagent/rulepacks/*.yaml` | Diagnostic rules as data: inference, GPU and cross-layer |
+| `src/reliagent/engine.py` | Collect, readiness and rule evaluation |
+| `src/reliagent/readers/` | Backends. Prometheus-compatible today |
+| `src/reliagent/mcp_server.py` | Read-only MCP tools for agents |
+| `bench/` | Incident benchmark: metrics stub, profiles and scenarios |
+| `docs/architecture.md` | Design and roadmap |
+
+## Add a rule
+
+Rules are YAML. A rule fires when all its conditions hold:
+
+```yaml
+- id: inference.queue_saturation
+  layer: inference
+  title: Requests are queuing in the inference server
+  when:
+    - {signal: inference.queue_waiting, op: gt, value: 10}
+    - {signal: inference.ttft_p95_seconds, op: gt, value: 2}
+  evidence: [inference.queue_waiting, inference.ttft_p95_seconds]
+  explanation: More requests arrive than the server can start.
+```
+
+Every rule needs a benchmark scenario that proves it fires, and one that proves it stays quiet.
+
+## Licence
+
+Apache License 2.0. See [LICENSE](LICENSE).

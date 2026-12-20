@@ -8,8 +8,9 @@
 # $SEL is replaced with the caller's label matchers, for example
 # namespace="llm",pod=~"vllm-.*". It may be empty.
 #
-# Metric names drift between releases. Entries marked "verify" come from
-# docs or memory and need checking against the version you run.
+# Metric names drift between releases. Every name below was checked against
+# upstream source on 2026-12-20; see docs/metric-sources.md for the files and
+# commits. Mark a new, unchecked entry with "# verify".
 
 signals:
   # ---------- Inference server ----------
@@ -19,7 +20,7 @@ signals:
     description: Requests waiting for a slot in the inference server.
     candidates:
       - {source: vllm, query: 'sum(vllm:num_requests_waiting{$SEL})'}
-      - {source: sglang, query: 'sum(sglang:num_queue_reqs{$SEL})'}  # verify
+      - {source: sglang, query: 'sum(sglang:num_queue_reqs{$SEL})'}
 
   inference.requests_running:
     layer: inference
@@ -27,7 +28,7 @@ signals:
     description: Requests being processed right now.
     candidates:
       - {source: vllm, query: 'sum(vllm:num_requests_running{$SEL})'}
-      - {source: sglang, query: 'sum(sglang:num_running_reqs{$SEL})'}  # verify
+      - {source: sglang, query: 'sum(sglang:num_running_reqs{$SEL})'}
 
   inference.ttft_p95_seconds:
     layer: inference
@@ -35,7 +36,7 @@ signals:
     description: 95th percentile time to first token over 5 minutes.
     candidates:
       - {source: vllm, query: 'histogram_quantile(0.95, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket{$SEL}[5m])))'}
-      - {source: sglang, query: 'histogram_quantile(0.95, sum by (le) (rate(sglang:time_to_first_token_seconds_bucket{$SEL}[5m])))'}  # verify
+      - {source: sglang, query: 'histogram_quantile(0.95, sum by (le) (rate(sglang:time_to_first_token_seconds_bucket{$SEL}[5m])))'}
       - {source: dynamo, query: 'histogram_quantile(0.95, sum by (le) (rate(dynamo_frontend_time_to_first_token_seconds_bucket{$SEL}[5m])))'}
 
   inference.queue_time_p95_seconds:
@@ -51,9 +52,9 @@ signals:
     description: Share of the KV cache in use, 0 to 1.
     candidates:
       - {source: vllm, query: 'max(vllm:kv_cache_usage_perc{$SEL})'}
-      - {source: vllm-legacy, query: 'max(vllm:gpu_cache_usage_perc{$SEL})'}
-      - {source: sglang, query: 'max(sglang:token_usage{$SEL})'}  # verify
-      - {source: dynamo, query: 'max(dynamo_component_gpu_cache_usage_percent{$SEL})'}  # verify: may be 0-100
+      - {source: vllm-legacy, query: 'max(vllm:gpu_cache_usage_perc{$SEL})'}  # removed in vLLM v1
+      - {source: sglang, query: 'max(sglang:token_usage{$SEL})'}  # used / capacity, 0-1
+      - {source: dynamo, query: 'max(dynamo_component_gpu_cache_usage_percent{$SEL})'}  # 0-1 despite the name
 
   inference.preemptions_per_second:
     layer: inference
@@ -76,7 +77,7 @@ signals:
     description: Average GPU busy time across the selected GPUs.
     candidates:
       - {source: dcgm, query: 'avg(DCGM_FI_DEV_GPU_UTIL{$SEL})'}
-      - {source: amd, query: 'avg(gpu_gfx_activity{$SEL})'}  # verify
+      - {source: amd, query: 'avg(gpu_gfx_activity{$SEL})'}  # 0-100
 
   gpu.memory_used_ratio:
     layer: gpu

@@ -72,3 +72,11 @@ def test_readiness_reports_missing_signals_and_blocked_rules():
     assert "gpu.last_xid" in r["signals_missing"]
     blocked = {b["rule"] for b in r["rules_blocked"]}
     assert "gpu.xid_error" in blocked
+
+
+def test_catalog_has_no_unverified_metric_names():
+    from importlib.resources import files
+
+    text = files("reliagent.catalog").joinpath("signals.yaml").read_text()
+    entries = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+    assert not any("# verify" in line for line in entries), "check new names upstream, then list them in docs/metric-sources.md"

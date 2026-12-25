@@ -114,8 +114,10 @@ def _holds(value: float | None, op: str, threshold: float) -> bool:
 
 
 def _fill(text: str, values: dict[str, float | None]) -> str:
-    """Replace {signal.id} in an explanation with its value."""
+    """Replace {signal.id} in an explanation with its value, or {signal.id:%}
+    with the value as a whole percentage (0.666 becomes 67%)."""
     for sid, v in values.items():
         if v is not None:
+            text = text.replace("{" + sid + ":%}", f"{v:.0%}")
             text = text.replace("{" + sid + "}", f"{v:g}")
     return text

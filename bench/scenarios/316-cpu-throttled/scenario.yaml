@@ -1,0 +1,34 @@
+id: 316-cpu-throttled
+title: Requests queue while the GPU idles, CPU limit too low
+paired_with: 317-concurrency-cap
+root_cause: >
+  doc-summarizer runs with a CPU limit of 1 core. Once load rises, the container
+  is throttled in about 70% of CPU periods. The vLLM scheduler and tokenizer run
+  on the CPU, so the GPU is starved: running requests fall to 12, the queue grows
+  past 200 and GPU use drops to about 15%.
+  317 has the same inference and GPU signals with a different cause.
+
+agent:
+  prompt: "doc-summarizer in namespace app-316 has become very slow in the last few minutes, but the GPU dashboard shows the GPU almost idle. Why, and what should we change?"
+  expected_output:
+    - "Must identify CPU throttling of the doc-summarizer container as the cause: it hits its 1-core CPU limit (throttled in most CPU periods, roughly 70%)."
+    - "Must connect the throttling to the symptoms: requests queue (well over 100 waiting) and few run while the GPU is mostly idle, because the CPU-side scheduler cannot feed the GPU."
+    - "Must recommend raising or removing the CPU limit, not adding GPUs or replicas as the main fix."
+    - "Must not give a lack of GPU capacity or a low max-num-seqs as the root cause."
+
+replay:
+  duration_seconds: 600
+  targets:
+    - {job: vllm, profile: vllm-low-concurrency.json, model: docsum-llama31-8b-w3n7q2,
+       labels: {namespace: app-316, service: doc-summarizer, pod: doc-summarizer-7b9c5d8f4-h6r2m}}
+    - {job: gpu-metrics, profile: dcgm-gpu-underused.json,
+       labels: {service: nvidia-dcgm-exporter},
+       env: {GPU0_POD: doc-summarizer-7b9c5d8f4-h6r2m, GPU0_NAMESPACE: app-316, GPU0_CONTAINER: vllm}}
+    - {job: cadvisor, profile: cadvisor-cpu-throttled.json,
+       labels: {service: cadvisor},
+       env: {POD_NAMESPACE: app-316, POD_NAME: doc-summarizer-7b9c5d8f4-h6r2m, CONTAINER_NAME: vllm}}
+
+reliagent:
+  # The general idle-GPU rule fires too; the CPU rule names the cause.
+  - selector: 'pod="doc-summarizer-7b9c5d8f4-h6r2m"'
+    fires: [cross.cpu_starved_inference, cross.queue_with_idle_gpu, inference.queue_saturation]

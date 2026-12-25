@@ -102,3 +102,19 @@ def test_prometheus_reader_sends_evaluation_time(monkeypatch):
     seen.clear()
     prometheus.PrometheusReader("http://p").query("up")
     assert "time" not in seen
+
+
+def test_cpu_throttling_names_the_cause_only_when_throttled():
+    starved = {
+        "vllm:num_requests_waiting": 207,
+        "vllm:num_requests_running": 12,
+        "DCGM_FI_DEV_GPU_UTIL": 12,
+        "container_cpu_cfs_throttled_periods_total": 0.666,
+    }
+    _, found = run(starved)
+    assert "cross.cpu_starved_inference" in found
+    assert "67% of scheduling periods" in found["cross.cpu_starved_inference"].explanation
+
+    _, found = run({**starved, "container_cpu_cfs_throttled_periods_total": 0.01})
+    assert "cross.cpu_starved_inference" not in found
+    assert "cross.queue_with_idle_gpu" in found

@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+    scrape_configs:
+    - job_name: vllm
+      static_configs:
+      - targets: ["doc-summarizer:8000"]
+        labels: {namespace: app-316, service: doc-summarizer}
+    - job_name: gpu-metrics
+      static_configs:
+      - targets: ["nvidia-dcgm-exporter:9400"]
+        labels: {service: nvidia-dcgm-exporter}
+    - job_name: cadvisor
+      static_configs:
+      - targets: ["cadvisor:8080"]
+        labels: {service: cadvisor}

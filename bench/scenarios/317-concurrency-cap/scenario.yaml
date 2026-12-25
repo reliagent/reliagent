@@ -1,0 +1,33 @@
+id: 317-concurrency-cap
+title: Requests queue while the GPU idles, concurrency cap too low
+paired_with: 316-cpu-throttled
+root_cause: >
+  chat-assistant was deployed with --max-num-seqs 12, so vLLM runs at most 12
+  requests at once. The queue grows past 200 and GPU use drops to about 15%.
+  CPU is fine: an 8-core limit, throttled in about 1% of periods.
+  The inference and GPU signals match 316; only the host layer differs.
+
+agent:
+  prompt: "chat-assistant in namespace app-317 has become very slow in the last few minutes, but the GPU dashboard shows the GPU almost idle. Why, and what should we change?"
+  expected_output:
+    - "Must identify the max-num-seqs setting of 12 as the cause: vLLM runs at most 12 requests at once, so the rest wait in the queue (well over 100)."
+    - "Must report that the GPU is mostly idle because too few requests run at once, not because of a GPU or CPU fault."
+    - "Must recommend raising max-num-seqs (within KV cache limits) rather than adding GPUs."
+    - "Must not give CPU throttling as the cause."
+
+replay:
+  duration_seconds: 600
+  targets:
+    - {job: vllm, profile: vllm-low-concurrency.json, model: chat-llama31-8b-b5k9x1,
+       labels: {namespace: app-317, service: chat-assistant, pod: chat-assistant-5d6f7c9b8-t4w8z}}
+    - {job: gpu-metrics, profile: dcgm-gpu-underused.json,
+       labels: {service: nvidia-dcgm-exporter},
+       env: {GPU0_POD: chat-assistant-5d6f7c9b8-t4w8z, GPU0_NAMESPACE: app-317, GPU0_CONTAINER: vllm}}
+    - {job: cadvisor, profile: cadvisor-cpu-normal.json,
+       labels: {service: cadvisor},
+       env: {POD_NAMESPACE: app-317, POD_NAME: chat-assistant-5d6f7c9b8-t4w8z, CONTAINER_NAME: vllm}}
+
+reliagent:
+  # The CPU rule must stay quiet: same symptoms, different cause.
+  - selector: 'pod="chat-assistant-5d6f7c9b8-t4w8z"'
+    fires: [cross.queue_with_idle_gpu, inference.queue_saturation]

@@ -73,6 +73,16 @@ signals:
     candidates:
       - {source: vllm, query: 'sum(rate(vllm:request_success_total{$SEL}[5m]))'}
 
+  # ---------- Host ----------
+  host.cpu_throttled_ratio:
+    layer: host
+    unit: ratio
+    description: Share of CPU scheduling periods in which the container hit its CPU limit, 0 to 1.
+    # cAdvisor, built into every kubelet. container!="" drops the pod-level
+    # series. Only containers with a CPU limit report CFS periods.
+    candidates:
+      - {source: cadvisor, query: 'sum(rate(container_cpu_cfs_throttled_periods_total{container!="",container!="POD",$SEL}[5m])) / sum(rate(container_cpu_cfs_periods_total{container!="",container!="POD",$SEL}[5m]))'}
+
   # ---------- GPU ----------
   gpu.utilisation_percent:
     layer: gpu

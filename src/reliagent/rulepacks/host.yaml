@@ -1,0 +1,20 @@
+# Host-layer rules: what happens on the node or in the container before work
+# reaches the GPU.
+
+rules:
+  - id: cross.cpu_starved_inference
+    layer: cross
+    title: The model server is CPU-throttled, so the GPU waits while requests queue
+    when:
+      - {signal: inference.queue_waiting, op: gt, value: 10}
+      - {signal: gpu.utilisation_percent, op: lt, value: 40}
+      - {signal: host.cpu_throttled_ratio, op: gt, value: 0.25}
+    evidence: [host.cpu_throttled_ratio, inference.queue_waiting, gpu.utilisation_percent, inference.requests_running]
+    explanation: >
+      The container hit its CPU limit in {host.cpu_throttled_ratio:%} of scheduling
+      periods. The inference engine's scheduler and tokenizer run on the CPU, so
+      a throttled container cannot feed the GPU fast enough: requests queue while
+      the GPU sits mostly idle.
+    next_checks:
+      - Raise or remove the model server's CPU limit, then watch throttling and GPU use.
+      - Check for other CPU-heavy containers in the same pod or on the same node.

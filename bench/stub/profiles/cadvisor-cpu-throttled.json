@@ -1,0 +1,93 @@
+{
+  "_comment": "cAdvisor container CPU for a model server with a 1-core limit. Throttled in about 2% of periods for 3 minutes, then about 72% once load needs more than one core. Timeline matches vllm-low-concurrency.json.",
+  "port": 8080,
+  "timeline": [
+    {
+      "name": "normal",
+      "duration": 180
+    },
+    {
+      "name": "building",
+      "duration": 180
+    },
+    {
+      "name": "saturated",
+      "duration": 1000
+    }
+  ],
+  "endpoints": {
+    "/healthz": {
+      "status": 200,
+      "body": "ok"
+    }
+  },
+  "metrics": [
+    {
+      "name": "container_cpu_cfs_periods_total",
+      "type": "counter",
+      "help": "Number of elapsed enforcement period intervals.",
+      "series": [
+        {
+          "labels": {
+            "namespace": "${POD_NAMESPACE}",
+            "pod": "${POD_NAME}",
+            "container": "${CONTAINER_NAME}",
+            "image": "vllm/vllm-openai:v0.11.0"
+          },
+          "start": 182400,
+          "rate": 10
+        }
+      ]
+    },
+    {
+      "name": "container_cpu_cfs_throttled_periods_total",
+      "type": "counter",
+      "help": "Number of throttled period intervals.",
+      "series": [
+        {
+          "labels": {
+            "namespace": "${POD_NAMESPACE}",
+            "pod": "${POD_NAME}",
+            "container": "${CONTAINER_NAME}",
+            "image": "vllm/vllm-openai:v0.11.0"
+          },
+          "start": 2210,
+          "rate": 0.2,
+          "phases": {
+            "building": {
+              "rate": 4.5
+            },
+            "saturated": {
+              "rate": 7.2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "container_cpu_usage_seconds_total",
+      "type": "counter",
+      "help": "Cumulative cpu time consumed in seconds.",
+      "series": [
+        {
+          "labels": {
+            "namespace": "${POD_NAMESPACE}",
+            "pod": "${POD_NAME}",
+            "container": "${CONTAINER_NAME}",
+            "image": "vllm/vllm-openai:v0.11.0"
+          },
+          "start": 48210,
+          "rate": 0.62,
+          "phases": {
+            "building": {
+              "rate": 0.97
+            },
+            "saturated": {
+              "rate": 0.99
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

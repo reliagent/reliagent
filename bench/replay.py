@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import re
 import shutil
@@ -27,6 +28,8 @@ import sys
 import tempfile
 import time
 import urllib.request
+from collections.abc import Iterator
+from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
@@ -124,12 +127,16 @@ def start_prometheus(data: Path, workdir: Path) -> tuple[subprocess.Popen, str]:
     raise RuntimeError(f"Prometheus did not start; see {workdir / 'prometheus.log'}")
 
 
-def run_scenario(folder: Path, show: bool = False) -> bool:
+@contextlib.contextmanager
+def replayed(folder: Path) -> Iterator[tuple[dict, str, int]]:
+    """Backfill one scenario into a temporary Prometheus.
+
+    Yields the scenario, the Prometheus URL and the moment to evaluate at.
+    """
     scenario = yaml.safe_load((folder / "scenario.yaml").read_text())
     duration = scenario["replay"]["duration_seconds"]
     # Three hours back keeps every sample clear of the TSDB head block.
     start = int(time.time()) // 60 * 60 - 3 * 3600
-    ok = True
     with tempfile.TemporaryDirectory(prefix=f"reliagent-{scenario['id']}-") as tmp:
         work = Path(tmp)
         (work / "samples.om").write_text(openmetrics(scenario, start))
@@ -140,27 +147,48 @@ def run_scenario(folder: Path, show: bool = False) -> bool:
         )
         proc, url = start_prometheus(work / "data", work)
         try:
-            reader = PrometheusReader(url, at=start + duration)
-            for check in scenario["reliagent"]:
-                findings = diagnose(reader, check["selector"])["findings"]
-                fired = sorted(f["rule"] for f in findings)
-                want = sorted(check["fires"])
-                passed = fired == want
-                ok &= passed
-                mark = "PASS" if passed else "FAIL"
-                print(f"  {mark}  {check['selector']}")
-                print(f"        expected {want or 'no findings'}, got {fired or 'no findings'}")
-                if show:
-                    for f in findings:
-                        print(f"        - {f['rule']}: {f['title']}")
-                        print(f"          {f['explanation'].strip()}")
-                        print(f"          evidence: {f['evidence']}")
-            for check in scenario.get("workloads", []):
-                ok &= check_workloads(reader, check, show)
+            yield scenario, url, start + duration
         finally:
             proc.terminate()
             proc.wait(timeout=10)
+
+
+def run_scenario(folder: Path, show: bool = False) -> bool:
+    ok = True
+    with replayed(folder) as (scenario, url, at):
+        reader = PrometheusReader(url, at=at)
+        for check in scenario["reliagent"]:
+            findings = diagnose(reader, check["selector"])["findings"]
+            fired = sorted(f["rule"] for f in findings)
+            want = sorted(check["fires"])
+            passed = fired == want
+            ok &= passed
+            mark = "PASS" if passed else "FAIL"
+            print(f"  {mark}  {check['selector']}")
+            print(f"        expected {want or 'no findings'}, got {fired or 'no findings'}")
+            if show:
+                for f in findings:
+                    print(f"        - {f['rule']}: {f['title']}")
+                    print(f"          {f['explanation'].strip()}")
+                    print(f"          evidence: {f['evidence']}")
+        for check in scenario.get("workloads", []):
+            ok &= check_workloads(reader, check, show)
     return ok
+
+
+def serve(folder: Path) -> int:
+    """Keep one scenario's Prometheus running, to point an agent at it."""
+    with replayed(folder) as (scenario, url, at):
+        stamp = datetime.fromtimestamp(at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        print(f"{scenario['id']} is served at {url}")
+        print(f"Evaluate at {stamp} (pass it as the tools' time argument). Ctrl-C stops.")
+        sys.stdout.flush()
+        try:
+            while True:
+                time.sleep(3600)
+        except KeyboardInterrupt:
+            pass
+    return 0
 
 
 def check_workloads(reader: PrometheusReader, check: dict, show: bool) -> bool:
@@ -184,11 +212,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("scenarios", nargs="*", help="scenario folder names; default all")
     parser.add_argument("--show", action="store_true", help="print each finding's explanation and evidence")
+    parser.add_argument("--serve", action="store_true", help="keep one scenario's Prometheus running for an agent")
     args = parser.parse_args(argv)
     for tool in ("prometheus", "promtool"):
         if not shutil.which(tool):
             print(f"{tool} not found on PATH", file=sys.stderr)
             return 2
+    if args.serve:
+        if len(args.scenarios) != 1:
+            print("--serve takes exactly one scenario", file=sys.stderr)
+            return 2
+        return serve(BENCH / "scenarios" / args.scenarios[0])
     names = args.scenarios or sorted(p.name for p in (BENCH / "scenarios").iterdir() if (p / "scenario.yaml").exists())
     results = {}
     for name in names:

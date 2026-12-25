@@ -44,7 +44,7 @@ class FakeReader:
 
 @pytest.fixture
 def server(monkeypatch):
-    monkeypatch.setattr(mcp_server, "_reader", lambda: FakeReader(QUEUE_IDLE_GPU))
+    monkeypatch.setattr(mcp_server, "_reader", lambda time=None: FakeReader(QUEUE_IDLE_GPU))
     return mcp_server.build()
 
 
@@ -102,3 +102,9 @@ def test_tools_take_no_backend_url_from_the_agent(server):
 def test_backend_url_comes_from_the_environment(monkeypatch):
     monkeypatch.setenv("RELIAGENT_PROMETHEUS_URL", "http://prometheus.monitoring:9090")
     assert mcp_server._reader().base_url == "http://prometheus.monitoring:9090"
+
+
+def test_time_argument_evaluates_at_a_past_moment(monkeypatch):
+    monkeypatch.setenv("RELIAGENT_PROMETHEUS_URL", "http://prometheus:9090")
+    assert mcp_server._reader("2026-12-20T10:00:00Z").at == 1797760800.0
+    assert mcp_server._reader().at is None

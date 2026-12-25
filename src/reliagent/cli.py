@@ -7,20 +7,12 @@ import json
 import os
 import sys
 from dataclasses import asdict
-from datetime import datetime
 
 from reliagent.engine import collect, diagnose, readiness
-from reliagent.readers.prometheus import PrometheusReader
+from reliagent.readers.prometheus import PrometheusReader, parse_time
 from reliagent.topology import diagnose_workloads, discover
 
 DEFAULT_URL = os.environ.get("RELIAGENT_PROMETHEUS_URL", "http://localhost:9090")
-
-
-def _parse_time(value: str) -> float:
-    try:
-        return float(value)
-    except ValueError:
-        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -35,16 +27,25 @@ def main(argv: list[str] | None = None) -> int:
         s = sub.add_parser(name, help=help_text)
         s.add_argument("--prometheus", default=DEFAULT_URL, help="Prometheus-compatible base URL.")
         s.add_argument("--selector", default="", help='Label matchers, for example namespace="llm".')
-        s.add_argument("--time", type=_parse_time, help="Evaluate at this moment instead of now: Unix seconds or RFC 3339.")
+        s.add_argument("--time", type=parse_time, help="Evaluate at this moment instead of now: Unix seconds or RFC 3339.")
         if name == "diagnose":
             s.add_argument("--by-workload", action="store_true", help="Run the rules once per model server pod.")
-    sub.add_parser("mcp", help="Run the MCP server on stdio.")
+    m = sub.add_parser("mcp", help="Run the MCP server (stdio by default).")
+    m.add_argument("--transport", choices=["stdio", "http"], default="stdio", help="http serves streamable HTTP at /mcp.")
+    m.add_argument("--host", default="127.0.0.1", help="HTTP bind address. Default: loopback only.")
+    m.add_argument("--port", type=int, default=8000, help="HTTP port.")
+    m.add_argument(
+        "--allowed-host",
+        action="append",
+        dest="allowed_hosts",
+        help="Host header to accept, such as reliagent-mcp.reliagent:* (repeat). Default: 127.0.0.1 and localhost.",
+    )
 
     args = p.parse_args(argv)
     if args.cmd == "mcp":
         from reliagent.mcp_server import run
 
-        run()
+        run("stdio" if args.transport == "stdio" else "http", args.host, args.port, args.allowed_hosts)
         return 0
 
     reader = PrometheusReader(args.prometheus, at=args.time)

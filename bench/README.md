@@ -67,3 +67,9 @@ bench/scenarios/315-gpu-xid-79/k8s/teardown.sh
 - Runs on a laptop with the stub. A real-GPU variant is optional.
 - `reliagent:` lists every rule that must fire for each selector, and nothing else.
 - `workloads:` (optional) lists every model server pod `diagnose --by-workload` must find, its GPU indexes, and the rules that must fire for it.
+
+## Agent path
+
+`python bench/agent_check.py` tests what HolmesGPT and kagent use: it replays scenario 315, starts `reliagent mcp --transport http`, connects as an MCP client and checks the per-workload answer. It also checks that a forged Host header is refused. CI runs it on every push.
+
+`python bench/replay.py --serve <scenario>` keeps one scenario's Prometheus running and prints the time to evaluate at, so you can point a real agent at it.

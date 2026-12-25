@@ -44,7 +44,7 @@ class FakeReader:
 
 @pytest.fixture
 def server(monkeypatch):
-    monkeypatch.setattr(mcp_server, "_reader", lambda url: FakeReader(QUEUE_IDLE_GPU))
+    monkeypatch.setattr(mcp_server, "_reader", lambda: FakeReader(QUEUE_IDLE_GPU))
     return mcp_server.build()
 
 
@@ -92,3 +92,13 @@ def test_diagnose_inference_by_workload_scopes_findings_to_one_pod(server):
     (w,) = out["workloads"]
     assert w["pod"] == POD
     assert "cross.queue_with_idle_gpu" in json.dumps(w["findings"])
+
+
+def test_tools_take_no_backend_url_from_the_agent(server):
+    for tool in anyio.run(server.list_tools):
+        assert "prometheus_url" not in tool.input_schema.get("properties", {}), tool.name
+
+
+def test_backend_url_comes_from_the_environment(monkeypatch):
+    monkeypatch.setenv("RELIAGENT_PROMETHEUS_URL", "http://prometheus.monitoring:9090")
+    assert mcp_server._reader().base_url == "http://prometheus.monitoring:9090"

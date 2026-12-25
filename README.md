@@ -58,6 +58,8 @@ Rules are YAML. A rule fires when all its conditions hold:
 
 Every rule needs a benchmark scenario that proves it fires, and one that proves it stays quiet.
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/reliagent-reliagent-dmehfy?v=b2a399b4392c00c1f5c2a7fbec43115d)](https://m8ven.ai/mcp/reliagent-reliagent-dmehfy?s=readme)
+
 ## Licence
 
 Apache License 2.0. See [LICENSE](LICENSE).

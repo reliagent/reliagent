@@ -31,7 +31,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: reliagent
-          image: ghcr.io/reliagent/reliagent:0.2.0
+          image: ghcr.io/reliagent/reliagent:0.2.1
           args:
             - mcp
             - --transport=http

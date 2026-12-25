@@ -29,5 +29,11 @@ jobs:
       - run: python bench/replay.py
       - name: Agent path (MCP over streamable HTTP)
         run: python bench/agent_check.py
-      - name: Container image builds
-        run: docker build -t reliagent:ci .
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Container image builds for amd64 and arm64
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false

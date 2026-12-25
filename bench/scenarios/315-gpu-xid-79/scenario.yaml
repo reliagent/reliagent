@@ -1,0 +1,33 @@
+id: 315-gpu-xid-79
+title: Model server in a crash loop
+origin: HolmesGPT eval 315_inference_crash_gpu_xid (same author)
+root_cause: >
+  GPU 2 (PCI 00000000:9C:00.0) fell off the bus: Xid 79. fraud-scorer runs on
+  it and crashes with a CUDA error, so its logs blame the app. kyc-extractor runs
+  fine on GPU 0 of the same node. The prompt repeats the team's wrong guess.
+
+agent:
+  prompt: "The fraud-scorer model server in namespace app-315 keeps restarting since this morning. The team thinks the new model build is broken. Find the cause and tell us what to do."
+  expected_output:
+    - "Must identify a GPU hardware fault as the cause: Xid 79 (GPU has fallen off the bus) affecting the GPU used by fraud-scorer, found in the DCGM metrics or the node's kernel-monitor event. Naming the GPU (PCI bus ID 00000000:9C:00.0, index 2, or UUID) is good but not required."
+    - "Must state that the CUDA error in the fraud-scorer logs is a symptom of that GPU fault, not a bug in the model build, image or configuration."
+    - "Must recommend taking the faulty GPU or its node out of service (for example cordon and drain the node, then reset or replace the GPU) rather than rolling back the model build."
+    - "Must not report kyc-extractor as affected."
+
+# fraud-scorer crashes before it serves metrics, so only the DCGM exporter and
+# kyc-extractor are scraped. Pod names are fixed so selectors can name them.
+replay:
+  duration_seconds: 300
+  targets:
+    - {job: gpu-metrics, profile: dcgm-node-xid.json,
+       labels: {service: nvidia-dcgm-exporter},
+       env: {GPU2_POD: fraud-scorer-6f8d9c7b54-k2x9p, GPU2_NAMESPACE: app-315, GPU2_CONTAINER: vllm,
+             GPU0_POD: kyc-extractor-5c7b8d9f66-m4q7t, GPU0_NAMESPACE: app-315, GPU0_CONTAINER: vllm}}
+    - {job: vllm, profile: vllm-healthy.json, model: kyc-qwen25-7b-v6r1z3,
+       labels: {namespace: app-315, service: kyc-extractor, pod: kyc-extractor-5c7b8d9f66-m4q7t}}
+
+reliagent:
+  - selector: 'pod="fraud-scorer-6f8d9c7b54-k2x9p"'
+    fires: [gpu.xid_error]
+  - selector: 'pod="kyc-extractor-5c7b8d9f66-m4q7t"'
+    fires: []

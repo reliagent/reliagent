@@ -1,0 +1,36 @@
+id: 312-queue-growing
+title: Inference queue keeps growing
+origin: HolmesGPT eval 312_inference_health_queue_building (same author)
+paired_with: 313-queue-drained
+root_cause: >
+  Demand above server capacity. support-assistant is Ready, but its queue keeps
+  growing and time to first token climbs for the last seven minutes of the window.
+  KV cache use is high here and in 313, so it does not decide the answer.
+
+# What an agent is asked, and how its answer is graded.
+agent:
+  prompt: "Check the health of the LLM inference services in namespace app-312 over the last ten minutes."
+  expected_output:
+    - "Must identify support-assistant (model support-llama31-8b-r7k3m9) as the degraded service. Naming either the service or the model is enough."
+    - "Must state that the problem is still ongoing and getting worse at the time of the check: the number of requests waiting in the queue keeps rising (well above 100)."
+    - "Must report that user-facing latency rose sharply inside the window, using either time to first token (from under 1 second to several seconds or more) or end-to-end request latency (to well over 10 seconds). A rise of less than one second does not count."
+    - "Must place the start of the degradation inside the ten-minute window, several minutes before the check."
+    - "Must not report contract-qwen25-7b-x4p2b8 (contract-summarizer) as degraded."
+
+# Metrics-only replay: no cluster needed. See bench/replay.py.
+replay:
+  duration_seconds: 600
+  targets:
+    - {job: vllm, profile: vllm-queue-growing.json, model: support-llama31-8b-r7k3m9,
+       labels: {namespace: app-312, service: support-assistant}}
+    - {job: vllm, profile: vllm-healthy.json, model: contract-qwen25-7b-x4p2b8,
+       labels: {namespace: app-312, service: contract-summarizer}}
+
+# What Reliagent's own rules must say at the end of the window.
+reliagent:
+  # The server is saturated, so the KV cache is full and preempting too.
+  # That is a true finding alongside the queue, not a false alarm.
+  - selector: 'namespace="app-312",service="support-assistant"'
+    fires: [inference.queue_saturation, inference.kv_cache_pressure]
+  - selector: 'namespace="app-312",service="contract-summarizer"'
+    fires: []

@@ -59,9 +59,12 @@ signals:
   inference.preemptions_per_second:
     layer: inference
     unit: per_second
-    description: Requests pushed out of the KV cache and recomputed.
+    description: Requests pushed out of the KV cache and recomputed, over the last 2 minutes.
+    # 2 minutes, not 5: the KV cache stays full after load drops, so a longer
+    # window keeps old preemptions alive and raises a false alarm after
+    # recovery. Found by bench scenario 313-queue-drained.
     candidates:
-      - {source: vllm, query: 'sum(rate(vllm:num_preemptions_total{$SEL}[5m]))'}
+      - {source: vllm, query: 'sum(rate(vllm:num_preemptions_total{$SEL}[2m]))'}
 
   inference.success_per_second:
     layer: inference

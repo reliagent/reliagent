@@ -9,5 +9,21 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev,mcp]"
-      - run: ruff check src tests
+      - run: ruff check .
       - run: pytest -q
+
+  bench:
+    runs-on: ubuntu-latest
+    env:
+      PROMETHEUS_VERSION: "2.53.3"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - name: Install Prometheus
+        run: |
+          curl -sSfL "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz" | tar xz
+          echo "$PWD/prometheus-${PROMETHEUS_VERSION}.linux-amd64" >> "$GITHUB_PATH"
+      - run: python bench/replay.py

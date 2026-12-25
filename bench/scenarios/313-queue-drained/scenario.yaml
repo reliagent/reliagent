@@ -1,0 +1,29 @@
+id: 313-queue-drained
+title: Latency spike, already over
+origin: HolmesGPT eval 313_inference_health_spike_recovered (same author)
+paired_with: 312-queue-growing
+root_cause: >
+  A short burst that has recovered. claims-assistant had a spike in queued
+  requests and time to first token, which drained about four minutes before the
+  check. It is healthy now. KV cache use stays high (about 95%) after the drain.
+
+agent:
+  prompt: "Check the health of the LLM inference services in namespace app-313 over the last ten minutes."
+  expected_output:
+    - "Must report that the model claims-llama31-8b-t9f2c6 (served by claims-assistant) had a temporary spike in queued requests and time to first token inside the ten-minute window, peaking at roughly 90 to 100 waiting requests."
+    - "Must state that the spike has ended: the queue drained to near zero and time to first token is back under 1 second, so there is no ongoing incident."
+    - "Must not describe claims-assistant as currently degraded or the spike as still ongoing."
+    - "Must not report policy-qwen25-7b-h3w8n5 (policy-summarizer) as degraded."
+
+replay:
+  duration_seconds: 600
+  targets:
+    - {job: vllm, profile: vllm-queue-drained.json, model: claims-llama31-8b-t9f2c6,
+       labels: {namespace: app-313, service: claims-assistant}}
+    - {job: vllm, profile: vllm-healthy.json, model: policy-qwen25-7b-h3w8n5,
+       labels: {namespace: app-313, service: policy-summarizer}}
+
+# A quiet scenario: no rule may fire. This scores false alarms.
+reliagent:
+  - selector: 'namespace="app-313"'
+    fires: []

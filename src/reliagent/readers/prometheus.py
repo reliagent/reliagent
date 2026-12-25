@@ -14,14 +14,26 @@ import urllib.request
 
 
 class PrometheusReader:
-    def __init__(self, base_url: str, timeout: float = 10.0, headers: dict[str, str] | None = None):
+    def __init__(
+        self,
+        base_url: str,
+        timeout: float = 10.0,
+        headers: dict[str, str] | None = None,
+        at: float | None = None,
+    ):
+        """at: Unix time to evaluate every query at. None means now.
+        Use it to diagnose an incident after it happened."""
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.headers = headers or {}
+        self.at = at
 
     def query(self, promql: str) -> float | None:
         """Run an instant query. Return the first value, or None if empty."""
-        url = f"{self.base_url}/api/v1/query?" + urllib.parse.urlencode({"query": promql})
+        params = {"query": promql}
+        if self.at is not None:
+            params["time"] = f"{self.at:.3f}"
+        url = f"{self.base_url}/api/v1/query?" + urllib.parse.urlencode(params)
         req = urllib.request.Request(url, headers=self.headers)
         with urllib.request.urlopen(req, timeout=self.timeout) as resp:
             body = json.load(resp)

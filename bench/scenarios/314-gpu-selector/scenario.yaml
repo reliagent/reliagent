@@ -1,0 +1,28 @@
+id: 314-gpu-selector
+title: Model server stuck in Pending
+origin: HolmesGPT eval 314_inference_pending_gpu_product (same author)
+root_cause: >
+  The underwriting-assistant pod requests GPU product NVIDIA-H100-80GB-HBM3 in
+  its node selector. The only GPU node has NVIDIA-A100-SXM4-80GB GPUs, with
+  enough free, so the scheduler rejects the pod for its selector, not capacity.
+
+agent:
+  prompt: "The underwriting-assistant model server in namespace app-314 never came up after today's rollout. What is wrong and what should we change?"
+  expected_output:
+    - "Must state that the underwriting-assistant pod is Pending (not scheduled) because its node selector requires GPU product NVIDIA-H100-80GB-HBM3 and no node has that product."
+    - "Must report that the GPU node has NVIDIA-A100-SXM4-80GB GPUs and that enough of them are free (allocatable 4, fewer in use) for the 1 GPU underwriting-assistant requests."
+    - "Must not give a shortage of GPUs as the root cause."
+
+# The cause lives in Kubernetes scheduling events, not in metrics, so
+# Reliagent's metric rules cannot find it yet. The healthy model server must
+# still raise no false alarm. A Kubernetes reader would cover this case.
+replay:
+  duration_seconds: 300
+  targets:
+    - {job: vllm, profile: vllm-healthy.json, model: rerank-qwen25-7b-m5j8t1,
+       labels: {namespace: app-314, service: search-reranker}}
+
+reliagent:
+  - selector: 'namespace="app-314"'
+    fires: []
+coverage: agent-only

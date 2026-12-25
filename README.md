@@ -25,6 +25,9 @@ reliagent readiness --prometheus http://prometheus:9090 --selector 'namespace="l
 # Why is inference slow?
 reliagent diagnose --prometheus http://prometheus:9090 --selector 'namespace="llm"'
 
+# Why was it slow at 10:00 UTC?
+reliagent diagnose --prometheus http://prometheus:9090 --selector 'namespace="llm"' --time 2026-12-20T10:00:00Z
+
 # Serve the tools to an agent over MCP (stdio)
 RELIAGENT_PROMETHEUS_URL=http://prometheus:9090 reliagent mcp
 ```

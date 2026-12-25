@@ -80,3 +80,25 @@ def test_catalog_has_no_unverified_metric_names():
     text = files("reliagent.catalog").joinpath("signals.yaml").read_text()
     entries = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
     assert not any("# verify" in line for line in entries), "check new names upstream, then list them in docs/metric-sources.md"
+
+
+def test_prometheus_reader_sends_evaluation_time(monkeypatch):
+    import io
+    import json
+    import urllib.parse
+
+    from reliagent.readers import prometheus
+
+    seen = {}
+
+    def fake_urlopen(req, timeout):
+        seen.update(urllib.parse.parse_qs(urllib.parse.urlsplit(req.full_url).query))
+        body = {"status": "success", "data": {"result": [{"value": [0, "7"]}]}}
+        return io.BytesIO(json.dumps(body).encode())
+
+    monkeypatch.setattr(prometheus.urllib.request, "urlopen", fake_urlopen)
+    assert prometheus.PrometheusReader("http://p", at=1766000000).query("up") == 7.0
+    assert seen["time"] == ["1766000000.000"]
+    seen.clear()
+    prometheus.PrometheusReader("http://p").query("up")
+    assert "time" not in seen

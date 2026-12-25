@@ -7,11 +7,19 @@ import json
 import os
 import sys
 from dataclasses import asdict
+from datetime import datetime
 
 from reliagent.engine import collect, diagnose, readiness
 from reliagent.readers.prometheus import PrometheusReader
 
 DEFAULT_URL = os.environ.get("RELIAGENT_PROMETHEUS_URL", "http://localhost:9090")
+
+
+def _parse_time(value: str) -> float:
+    try:
+        return float(value)
+    except ValueError:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
         s = sub.add_parser(name, help=help_text)
         s.add_argument("--prometheus", default=DEFAULT_URL, help="Prometheus-compatible base URL.")
         s.add_argument("--selector", default="", help='Label matchers, for example namespace="llm".')
+        s.add_argument("--time", type=_parse_time, help="Evaluate at this moment instead of now: Unix seconds or RFC 3339.")
     sub.add_parser("mcp", help="Run the MCP server on stdio.")
 
     args = p.parse_args(argv)
@@ -34,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
         run()
         return 0
 
-    reader = PrometheusReader(args.prometheus)
+    reader = PrometheusReader(args.prometheus, at=args.time)
     if args.cmd == "readiness":
         out = readiness(collect(reader, args.selector))
     elif args.cmd == "snapshot":

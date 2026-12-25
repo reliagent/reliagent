@@ -33,6 +33,7 @@ import yaml
 
 from reliagent.engine import diagnose
 from reliagent.readers.prometheus import PrometheusReader
+from reliagent.topology import diagnose_workloads
 
 BENCH = Path(__file__).resolve().parent
 STUB = BENCH / "stub" / "metrics_stub.py"
@@ -154,10 +155,29 @@ def run_scenario(folder: Path, show: bool = False) -> bool:
                         print(f"        - {f['rule']}: {f['title']}")
                         print(f"          {f['explanation'].strip()}")
                         print(f"          evidence: {f['evidence']}")
+            for check in scenario.get("workloads", []):
+                ok &= check_workloads(reader, check, show)
         finally:
             proc.terminate()
             proc.wait(timeout=10)
     return ok
+
+
+def check_workloads(reader: PrometheusReader, check: dict, show: bool) -> bool:
+    """Per-workload diagnosis: the right pods, their GPUs, and each pod's findings."""
+    got = {
+        w["pod"]: {"gpus": [g["index"] for g in w["gpus"]], "fires": sorted(f["rule"] for f in w["findings"]), "node": w["node"]}
+        for w in diagnose_workloads(reader, check["selector"])["workloads"]
+    }
+    want = {pod: {"gpus": e["gpus"], "fires": sorted(e["fires"])} for pod, e in check["expect"].items()}
+    passed = set(got) == set(want) and all(got[p]["gpus"] == want[p]["gpus"] and got[p]["fires"] == want[p]["fires"] for p in want)
+    print(f"  {'PASS' if passed else 'FAIL'}  by workload: {check['selector'] or '(no selector)'}")
+    for pod in sorted(set(got) | set(want)):
+        g, w = got.get(pod), want.get(pod)
+        print(f"        {pod}: expected {w and (w['gpus'], w['fires'])}, got {g and (g['gpus'], g['fires'])}")
+        if show and g:
+            print(f"          node {g['node']}, GPUs {g['gpus']}")
+    return passed
 
 
 def main(argv: list[str] | None = None) -> int:

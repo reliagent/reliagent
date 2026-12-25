@@ -21,7 +21,14 @@ def build():
     from mcp.types import ToolAnnotations
 
     mcp = MCPServer("reliagent", instructions="Read-only GPU and LLM inference diagnostics. Call readiness_check first.")
-    read_only = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+    # Every tool only reads from the configured metrics backend: it changes
+    # nothing, repeated calls are safe, and it talks to no system but that one.
+    read_only = ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
 
     @mcp.tool(annotations=read_only)
     def readiness_check(selector: str = "", prometheus_url: str | None = None) -> dict:

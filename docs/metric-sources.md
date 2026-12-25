@@ -57,6 +57,17 @@ Source: [`pkg/amdgpu/gpuagent/gpuagent_gpu_metrics.go`](https://github.com/ROCm/
 
 - Supported on MI2xx, MI3xx and Radeon. In partitioned mode only the primary partition (`partition_id=0`) reports it.
 
+## cAdvisor (kubelet)
+
+Source: [`docs/storage/prometheus.md`](https://github.com/google/cadvisor/blob/e7ac1ef01e/docs/storage/prometheus.md) at `e7ac1ef01e`.
+
+| Catalog signal | Metric | Type | Unit |
+|---|---|---|---|
+| host.cpu_throttled_ratio | `container_cpu_cfs_throttled_periods_total` / `container_cpu_cfs_periods_total` | counters | 0 to 1 |
+
+- Only containers with a CPU limit report CFS periods, so the signal is missing, not zero, for containers without one.
+- The query drops the pod-level series (`container=""`) and the pause container (`container="POD"`).
+
 ## NVIDIA DCGM exporter
 
 `DCGM_FI_DEV_GPU_UTIL`, `DCGM_FI_DEV_FB_USED`, `DCGM_FI_DEV_FB_FREE`, `DCGM_FI_DEV_XID_ERRORS` and `DCGM_FI_DEV_GPU_TEMP` are standard DCGM field names in the exporter's default counters. They were not rechecked in this pass.

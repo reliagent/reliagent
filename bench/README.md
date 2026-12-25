@@ -12,8 +12,10 @@ The main AI SRE benchmarks (SREGym, ITBench, ORCA-bench) do not cover GPU or inf
 | `313-queue-drained` | Latency spike, already over | A short burst that has recovered | none: scores false alarms |
 | `314-gpu-selector` | Model server stuck in Pending | GPU product selector matches no node | none: the cause is in Kubernetes events, not metrics |
 | `315-gpu-xid-79` | Model server in a crash loop | One GPU fell off the bus (Xid 79) | `gpu.xid_error` |
+| `316-cpu-throttled` | Requests queue while the GPU idles | CPU limit too low: the container is throttled | `cross.cpu_starved_inference`, `cross.queue_with_idle_gpu`, `inference.queue_saturation` |
+| `317-concurrency-cap` | Requests queue while the GPU idles | `--max-num-seqs 12` caps concurrency; CPU is fine | `cross.queue_with_idle_gpu`, `inference.queue_saturation` |
 
-312 and 313 are a pair: the same prompt with opposite truths. The four scenarios started as HolmesGPT evals 312 to 315, written by the same author.
+312 and 313 are a pair: the same prompt with opposite truths. 316 and 317 are a pair too: identical inference and GPU signals, different causes, so only a rule that reads the host layer can tell them apart. 312 to 315 started as HolmesGPT evals by the same author.
 
 Each folder holds:
 
@@ -25,6 +27,7 @@ Each folder holds:
 ```bash
 python bench/replay.py                    # all scenarios
 python bench/replay.py 313-queue-drained  # one
+python bench/replay.py --show 316-cpu-throttled  # also print each finding
 ```
 
 No cluster and no waiting. For each scenario, the replay:
@@ -53,7 +56,7 @@ bench/scenarios/315-gpu-xid-79/k8s/teardown.sh
 ## Parts
 
 - `stub/metrics_stub.py`: serves Prometheus metrics from a JSON profile, so a cluster with no GPU looks like a vLLM server or a DCGM exporter. Standard library only. See `stub/README.md`.
-- `stub/profiles/`: healthy, queue growing, queue drained, saturated, startup CUDA error, and GPU Xid profiles.
+- `stub/profiles/`: vLLM (healthy, queue growing, queue drained, saturated, low concurrency, startup CUDA error), DCGM (Xid, underused GPU) and cAdvisor (CPU throttled, CPU normal) profiles.
 - `k8s/prometheus.yaml`: the Prometheus deployment the scenarios share.
 - `replay.py`: the replay runner above.
 

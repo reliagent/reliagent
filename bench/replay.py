@@ -12,6 +12,7 @@ Needs `prometheus` and `promtool` on PATH, and Reliagent installed.
 Usage:
   python bench/replay.py                    # every scenario
   python bench/replay.py 312-queue-growing  # one or more by folder name
+  python bench/replay.py --show 316-cpu-throttled  # also print the findings
 """
 
 from __future__ import annotations
@@ -122,7 +123,7 @@ def start_prometheus(data: Path, workdir: Path) -> tuple[subprocess.Popen, str]:
     raise RuntimeError(f"Prometheus did not start; see {workdir / 'prometheus.log'}")
 
 
-def run_scenario(folder: Path) -> bool:
+def run_scenario(folder: Path, show: bool = False) -> bool:
     scenario = yaml.safe_load((folder / "scenario.yaml").read_text())
     duration = scenario["replay"]["duration_seconds"]
     # Three hours back keeps every sample clear of the TSDB head block.
@@ -140,13 +141,19 @@ def run_scenario(folder: Path) -> bool:
         try:
             reader = PrometheusReader(url, at=start + duration)
             for check in scenario["reliagent"]:
-                fired = sorted(f["rule"] for f in diagnose(reader, check["selector"])["findings"])
+                findings = diagnose(reader, check["selector"])["findings"]
+                fired = sorted(f["rule"] for f in findings)
                 want = sorted(check["fires"])
                 passed = fired == want
                 ok &= passed
                 mark = "PASS" if passed else "FAIL"
                 print(f"  {mark}  {check['selector']}")
                 print(f"        expected {want or 'no findings'}, got {fired or 'no findings'}")
+                if show:
+                    for f in findings:
+                        print(f"        - {f['rule']}: {f['title']}")
+                        print(f"          {f['explanation'].strip()}")
+                        print(f"          evidence: {f['evidence']}")
         finally:
             proc.terminate()
             proc.wait(timeout=10)
@@ -156,6 +163,7 @@ def run_scenario(folder: Path) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("scenarios", nargs="*", help="scenario folder names; default all")
+    parser.add_argument("--show", action="store_true", help="print each finding's explanation and evidence")
     args = parser.parse_args(argv)
     for tool in ("prometheus", "promtool"):
         if not shutil.which(tool):
@@ -165,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     results = {}
     for name in names:
         print(name)
-        results[name] = run_scenario(BENCH / "scenarios" / name)
+        results[name] = run_scenario(BENCH / "scenarios" / name, args.show)
     failed = [n for n, ok in results.items() if not ok]
     print(f"\n{len(results) - len(failed)}/{len(results)} scenarios pass")
     return 1 if failed else 0

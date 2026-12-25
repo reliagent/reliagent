@@ -1,0 +1,156 @@
+{
+  "_comment": "One A100 mapped to a model server pod. Busy for 3 minutes, then mostly idle while that server's queue grows. Timeline matches vllm-low-concurrency.json.",
+  "port": 9400,
+  "labels": {
+    "modelName": "NVIDIA A100-SXM4-80GB",
+    "Hostname": "${NODE_NAME}"
+  },
+  "timeline": [
+    {
+      "name": "normal",
+      "duration": 180
+    },
+    {
+      "name": "building",
+      "duration": 180
+    },
+    {
+      "name": "saturated",
+      "duration": 1000
+    }
+  ],
+  "endpoints": {
+    "/health": {
+      "status": 200,
+      "body": "OK"
+    }
+  },
+  "log": {
+    "time_format": "%Y-%m-%dT%H:%M:%SZ",
+    "startup": [
+      "time=\"{ts}\" level=info msg=\"Starting dcgm-exporter\"",
+      "time=\"{ts}\" level=info msg=\"Kubernetes metrics collection enabled!\"",
+      "time=\"{ts}\" level=info msg=\"Starting webserver\" address=\":9400\""
+    ]
+  },
+  "metrics": [
+    {
+      "name": "DCGM_FI_DEV_GPU_UTIL",
+      "type": "gauge",
+      "help": "GPU utilization (in %).",
+      "series": [
+        {
+          "labels": {
+            "gpu": "0",
+            "UUID": "${GPU_UUID:0}",
+            "pci_bus_id": "00000000:07:00.0",
+            "device": "nvidia0",
+            "pod": "${GPU0_POD}",
+            "namespace": "${GPU0_NAMESPACE}",
+            "container": "${GPU0_CONTAINER}"
+          },
+          "value": 64,
+          "decimals": 0,
+          "jitter": 4,
+          "phases": {
+            "building": {
+              "value": 60,
+              "to": 16
+            },
+            "saturated": {
+              "value": 14,
+              "jitter": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "DCGM_FI_DEV_FB_USED",
+      "type": "gauge",
+      "help": "Framebuffer memory used (in MiB).",
+      "series": [
+        {
+          "labels": {
+            "gpu": "0",
+            "UUID": "${GPU_UUID:0}",
+            "pci_bus_id": "00000000:07:00.0",
+            "device": "nvidia0",
+            "pod": "${GPU0_POD}",
+            "namespace": "${GPU0_NAMESPACE}",
+            "container": "${GPU0_CONTAINER}"
+          },
+          "value": 71200,
+          "decimals": 0
+        }
+      ]
+    },
+    {
+      "name": "DCGM_FI_DEV_FB_FREE",
+      "type": "gauge",
+      "help": "Framebuffer memory free (in MiB).",
+      "series": [
+        {
+          "labels": {
+            "gpu": "0",
+            "UUID": "${GPU_UUID:0}",
+            "pci_bus_id": "00000000:07:00.0",
+            "device": "nvidia0",
+            "pod": "${GPU0_POD}",
+            "namespace": "${GPU0_NAMESPACE}",
+            "container": "${GPU0_CONTAINER}"
+          },
+          "value": 10720,
+          "decimals": 0
+        }
+      ]
+    },
+    {
+      "name": "DCGM_FI_DEV_GPU_TEMP",
+      "type": "gauge",
+      "help": "GPU temperature (in C).",
+      "series": [
+        {
+          "labels": {
+            "gpu": "0",
+            "UUID": "${GPU_UUID:0}",
+            "pci_bus_id": "00000000:07:00.0",
+            "device": "nvidia0",
+            "pod": "${GPU0_POD}",
+            "namespace": "${GPU0_NAMESPACE}",
+            "container": "${GPU0_CONTAINER}"
+          },
+          "value": 58,
+          "decimals": 0,
+          "jitter": 1,
+          "phases": {
+            "saturated": {
+              "value": 44,
+              "jitter": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "DCGM_FI_DEV_XID_ERRORS",
+      "type": "gauge",
+      "help": "Value of the last XID error encountered.",
+      "series": [
+        {
+          "labels": {
+            "gpu": "0",
+            "UUID": "${GPU_UUID:0}",
+            "pci_bus_id": "00000000:07:00.0",
+            "device": "nvidia0",
+            "pod": "${GPU0_POD}",
+            "namespace": "${GPU0_NAMESPACE}",
+            "container": "${GPU0_CONTAINER}"
+          },
+          "value": 0,
+          "decimals": 0
+        }
+      ]
+    }
+  ]
+}

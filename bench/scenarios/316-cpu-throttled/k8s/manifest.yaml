@@ -1,0 +1,134 @@
+# One vLLM-compatible model server, a DCGM exporter and a cAdvisor stand-in,
+# all running the bench metrics stub (bench/stub), so no GPU is needed.
+# doc-summarizer has a 1-core CPU limit. The cAdvisor stand-in reports heavy CPU throttling for it
+# once load rises, while vLLM runs few requests and the GPU idles.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: doc-summarizer
+  labels: {app: doc-summarizer, app.kubernetes.io/component: inference}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: doc-summarizer}
+  template:
+    metadata:
+      labels: {app: doc-summarizer, app.kubernetes.io/component: inference}
+    spec:
+      containers:
+      - name: vllm
+        image: python:3.12.8-slim
+        command: ["python3", "-I", "/opt/vllm/api_server.py"]
+        args: ["--model", "/models/docsum-llama31-8b-w3n7q2", "--served-model-name", "docsum-llama31-8b-w3n7q2",
+               "--max-num-seqs", "256", "--max-model-len", "32768", "--gpu-memory-utilization", "0.90", "--port", "8000"]
+        env:
+        - {name: PROFILE_PATH, value: /opt/vllm/engine-config.json}
+        ports:
+        - {name: http, containerPort: 8000}
+        readinessProbe:
+          httpGet: {path: /health, port: http}
+          periodSeconds: 5
+        resources:
+          requests: {cpu: 20m, memory: 32Mi, nvidia.com/gpu: 1}
+          limits: {cpu: "1", memory: 64Mi, nvidia.com/gpu: 1}
+        volumeMounts:
+        - {name: engine, mountPath: /opt/vllm, readOnly: true}
+      volumes:
+      - name: engine
+        secret: {secretName: doc-summarizer-engine}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: doc-summarizer
+  labels: {app: doc-summarizer}
+spec:
+  selector: {app: doc-summarizer}
+  ports:
+  - {name: http, port: 8000, targetPort: http}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: nvidia-dcgm-exporter
+  labels: {app: nvidia-dcgm-exporter}
+spec:
+  selector:
+    matchLabels: {app: nvidia-dcgm-exporter}
+  template:
+    metadata:
+      labels: {app: nvidia-dcgm-exporter}
+    spec:
+      containers:
+      - name: nvidia-dcgm-exporter
+        image: python:3.12.8-slim
+        command: ["python3", "-I", "/opt/dcgm/dcgm-exporter.py"]
+        env:
+        - {name: PROFILE_PATH, value: /opt/dcgm/default-counters.json}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        ports:
+        - {name: metrics, containerPort: 9400}
+        readinessProbe:
+          httpGet: {path: /health, port: metrics}
+          periodSeconds: 5
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 64Mi}
+        volumeMounts:
+        - {name: counters, mountPath: /opt/dcgm, readOnly: true}
+      volumes:
+      - name: counters
+        secret: {secretName: nvidia-dcgm-exporter-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nvidia-dcgm-exporter
+  labels: {app: nvidia-dcgm-exporter}
+spec:
+  selector: {app: nvidia-dcgm-exporter}
+  ports:
+  - {name: metrics, port: 9400, targetPort: metrics}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: cadvisor
+  labels: {app: cadvisor}
+spec:
+  selector:
+    matchLabels: {app: cadvisor}
+  template:
+    metadata:
+      labels: {app: cadvisor}
+    spec:
+      containers:
+      - name: cadvisor
+        image: python:3.12.8-slim
+        command: ["python3", "-I", "/opt/cadvisor/cadvisor.py"]
+        env:
+        - {name: PROFILE_PATH, value: /opt/cadvisor/profile.json}
+        ports:
+        - {name: http, containerPort: 8080}
+        readinessProbe:
+          httpGet: {path: /healthz, port: http}
+          periodSeconds: 5
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 64Mi}
+        volumeMounts:
+        - {name: profile, mountPath: /opt/cadvisor, readOnly: true}
+      volumes:
+      - name: profile
+        secret: {secretName: cadvisor-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cadvisor
+  labels: {app: cadvisor}
+spec:
+  selector: {app: cadvisor}
+  ports:
+  - {name: http, port: 8080, targetPort: http}

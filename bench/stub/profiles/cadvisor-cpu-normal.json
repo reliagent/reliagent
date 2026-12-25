@@ -1,0 +1,82 @@
+{
+  "_comment": "cAdvisor container CPU for a model server with an 8-core limit. Throttled in about 1% of periods throughout.",
+  "port": 8080,
+  "timeline": [
+    {
+      "name": "normal",
+      "duration": 180
+    },
+    {
+      "name": "building",
+      "duration": 180
+    },
+    {
+      "name": "saturated",
+      "duration": 1000
+    }
+  ],
+  "endpoints": {
+    "/healthz": {
+      "status": 200,
+      "body": "ok"
+    }
+  },
+  "metrics": [
+    {
+      "name": "container_cpu_cfs_periods_total",
+      "type": "counter",
+      "help": "Number of elapsed enforcement period intervals.",
+      "series": [
+        {
+          "labels": {
+            "namespace": "${POD_NAMESPACE}",
+            "pod": "${POD_NAME}",
+            "container": "${CONTAINER_NAME}",
+            "image": "vllm/vllm-openai:v0.11.0"
+          },
+          "start": 182400,
+          "rate": 10
+        }
+      ]
+    },
+    {
+      "name": "container_cpu_cfs_throttled_periods_total",
+      "type": "counter",
+      "help": "Number of throttled period intervals.",
+      "series": [
+        {
+          "labels": {
+            "namespace": "${POD_NAMESPACE}",
+            "pod": "${POD_NAME}",
+            "container": "${CONTAINER_NAME}",
+            "image": "vllm/vllm-openai:v0.11.0"
+          },
+          "start": 2210,
+          "rate": 0.1
+        }
+      ]
+    },
+    {
+      "name": "container_cpu_usage_seconds_total",
+      "type": "counter",
+      "help": "Cumulative cpu time consumed in seconds.",
+      "series": [
+        {
+          "labels": {
+            "namespace": "${POD_NAMESPACE}",
+            "pod": "${POD_NAME}",
+            "container": "${CONTAINER_NAME}",
+            "image": "vllm/vllm-openai:v0.11.0"
+          },
+          "start": 48210,
+          "rate": 2.1,
+          "phases": {
+            "saturated": {
+              "rate": 1.4
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

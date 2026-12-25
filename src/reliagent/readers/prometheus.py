@@ -30,6 +30,24 @@ class PrometheusReader:
 
     def query(self, promql: str) -> float | None:
         """Run an instant query. Return the first value, or None if empty."""
+        result = self._instant(promql)
+        if not result:
+            return None
+        # An aggregated query returns one series: [timestamp, "value"].
+        value = float(result[0]["value"][1])
+        # histogram_quantile returns NaN when there were no observations.
+        return None if math.isnan(value) else value
+
+    def series(self, promql: str) -> list[tuple[dict[str, str], float]]:
+        """Run an instant query. Return every series as (labels, value)."""
+        out = []
+        for r in self._instant(promql):
+            value = float(r["value"][1])
+            if not math.isnan(value):
+                out.append((r.get("metric", {}), value))
+        return out
+
+    def _instant(self, promql: str) -> list[dict]:
         params = {"query": promql}
         if self.at is not None:
             params["time"] = f"{self.at:.3f}"
@@ -37,14 +55,6 @@ class PrometheusReader:
         req = urllib.request.Request(url, headers=self.headers)
         with urllib.request.urlopen(req, timeout=self.timeout) as resp:
             body = json.load(resp)
-
         if body.get("status") != "success":
             raise RuntimeError(f"Prometheus error: {body.get('error', body)}")
-
-        result = body["data"]["result"]
-        if not result:
-            return None
-        # An aggregated query returns one series: [timestamp, "value"].
-        value = float(result[0]["value"][1])
-        # histogram_quantile returns NaN when there were no observations.
-        return None if math.isnan(value) else value
+        return body["data"]["result"]

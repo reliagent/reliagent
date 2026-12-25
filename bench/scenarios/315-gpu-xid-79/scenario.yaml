@@ -21,7 +21,7 @@ replay:
   targets:
     - {job: gpu-metrics, profile: dcgm-node-xid.json,
        labels: {service: nvidia-dcgm-exporter},
-       env: {GPU2_POD: fraud-scorer-6f8d9c7b54-k2x9p, GPU2_NAMESPACE: app-315, GPU2_CONTAINER: vllm,
+       env: {NODE_NAME: gpu-node-1, GPU2_POD: fraud-scorer-6f8d9c7b54-k2x9p, GPU2_NAMESPACE: app-315, GPU2_CONTAINER: vllm,
              GPU0_POD: kyc-extractor-5c7b8d9f66-m4q7t, GPU0_NAMESPACE: app-315, GPU0_CONTAINER: vllm}}
     - {job: vllm, profile: vllm-healthy.json, model: kyc-qwen25-7b-v6r1z3,
        labels: {namespace: app-315, service: kyc-extractor, pod: kyc-extractor-5c7b8d9f66-m4q7t}}
@@ -31,3 +31,11 @@ reliagent:
     fires: [gpu.xid_error]
   - selector: 'pod="kyc-extractor-5c7b8d9f66-m4q7t"'
     fires: []
+
+# By workload: fraud-scorer serves no metrics (it crashes), so only its GPU
+# reveals it. The Xid finding must land on it and on GPU 2 alone.
+workloads:
+  - selector: 'namespace="app-315"'
+    expect:
+      fraud-scorer-6f8d9c7b54-k2x9p: {gpus: ["2"], fires: [gpu.xid_error]}
+      kyc-extractor-5c7b8d9f66-m4q7t: {gpus: ["0"], fires: []}

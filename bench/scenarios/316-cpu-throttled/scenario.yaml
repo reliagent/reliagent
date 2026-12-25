@@ -23,7 +23,7 @@ replay:
        labels: {namespace: app-316, service: doc-summarizer, pod: doc-summarizer-7b9c5d8f4-h6r2m}}
     - {job: gpu-metrics, profile: dcgm-gpu-underused.json,
        labels: {service: nvidia-dcgm-exporter},
-       env: {GPU0_POD: doc-summarizer-7b9c5d8f4-h6r2m, GPU0_NAMESPACE: app-316, GPU0_CONTAINER: vllm}}
+       env: {NODE_NAME: gpu-node-1, GPU0_POD: doc-summarizer-7b9c5d8f4-h6r2m, GPU0_NAMESPACE: app-316, GPU0_CONTAINER: vllm}}
     - {job: cadvisor, profile: cadvisor-cpu-throttled.json,
        labels: {service: cadvisor},
        env: {POD_NAMESPACE: app-316, POD_NAME: doc-summarizer-7b9c5d8f4-h6r2m, CONTAINER_NAME: vllm}}
@@ -32,3 +32,9 @@ reliagent:
   # The general idle-GPU rule fires too; the CPU rule names the cause.
   - selector: 'pod="doc-summarizer-7b9c5d8f4-h6r2m"'
     fires: [cross.cpu_starved_inference, cross.queue_with_idle_gpu, inference.queue_saturation]
+
+# By workload with no selector at all: the one model server, on GPU 0.
+workloads:
+  - selector: ''
+    expect:
+      doc-summarizer-7b9c5d8f4-h6r2m: {gpus: ["0"], fires: [cross.cpu_starved_inference, cross.queue_with_idle_gpu, inference.queue_saturation]}

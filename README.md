@@ -25,6 +25,12 @@ reliagent readiness --prometheus http://prometheus:9090 --selector 'namespace="l
 # Why is inference slow?
 reliagent diagnose --prometheus http://prometheus:9090 --selector 'namespace="llm"'
 
+# Which model servers run here, on which GPUs and nodes?
+reliagent workloads --prometheus http://prometheus:9090 --selector 'namespace="llm"'
+
+# Run the rules once per model server, so each finding names one pod and its GPUs
+reliagent diagnose --prometheus http://prometheus:9090 --selector 'namespace="llm"' --by-workload
+
 # Why was it slow at 10:00 UTC?
 reliagent diagnose --prometheus http://prometheus:9090 --selector 'namespace="llm"' --time 2026-12-20T10:00:00Z
 
@@ -34,7 +40,7 @@ RELIAGENT_PROMETHEUS_URL=http://prometheus:9090 reliagent mcp
 
 ## MCP server
 
-Three tools, all read-only: `readiness_check`, `diagnose_inference` and `signal_snapshot`. Each declares `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true` and `openWorldHint: false`. They only send PromQL queries to your metrics backend.
+Four tools, all read-only: `readiness_check`, `diagnose_inference` (with `by_workload` to scope findings per model server), `list_workloads` and `signal_snapshot`. Each declares `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true` and `openWorldHint: false`. They only send PromQL queries to your metrics backend.
 
 | Environment variable | Default | Purpose |
 |---|---|---|

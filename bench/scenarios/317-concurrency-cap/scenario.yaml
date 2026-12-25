@@ -22,7 +22,7 @@ replay:
        labels: {namespace: app-317, service: chat-assistant, pod: chat-assistant-5d6f7c9b8-t4w8z}}
     - {job: gpu-metrics, profile: dcgm-gpu-underused.json,
        labels: {service: nvidia-dcgm-exporter},
-       env: {GPU0_POD: chat-assistant-5d6f7c9b8-t4w8z, GPU0_NAMESPACE: app-317, GPU0_CONTAINER: vllm}}
+       env: {NODE_NAME: gpu-node-1, GPU0_POD: chat-assistant-5d6f7c9b8-t4w8z, GPU0_NAMESPACE: app-317, GPU0_CONTAINER: vllm}}
     - {job: cadvisor, profile: cadvisor-cpu-normal.json,
        labels: {service: cadvisor},
        env: {POD_NAMESPACE: app-317, POD_NAME: chat-assistant-5d6f7c9b8-t4w8z, CONTAINER_NAME: vllm}}
@@ -31,3 +31,9 @@ reliagent:
   # The CPU rule must stay quiet: same symptoms, different cause.
   - selector: 'pod="chat-assistant-5d6f7c9b8-t4w8z"'
     fires: [cross.queue_with_idle_gpu, inference.queue_saturation]
+
+# By workload with no selector at all: the one model server, on GPU 0.
+workloads:
+  - selector: ''
+    expect:
+      chat-assistant-5d6f7c9b8-t4w8z: {gpus: ["0"], fires: [cross.queue_with_idle_gpu, inference.queue_saturation]}

@@ -66,3 +66,4 @@ bench/scenarios/315-gpu-xid-79/k8s/teardown.sh
 - A paired quiet scenario where possible, so agents and rules are scored on false alarms too.
 - Runs on a laptop with the stub. A real-GPU variant is optional.
 - `reliagent:` lists every rule that must fire for each selector, and nothing else.
+- `workloads:` (optional) lists every model server pod `diagnose --by-workload` must find, its GPU indexes, and the rules that must fire for it.

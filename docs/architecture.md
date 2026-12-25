@@ -25,7 +25,7 @@ Sources (existing tools, not ours)
         |          Optional collection kit (OTel Collector chart) for gaps.
 2. Signal catalog  one normalised name per signal, candidate queries per engine.
         |
-3. Topology        request -> pod -> engine -> GPU UUID -> node -> kernel   (planned)
+3. Topology        pod -> engine -> GPU UUID -> node (built); request -> pod via traces (planned)
         |
 4. Rule engine     rules as data, deterministic, evidence and confidence.
         |          Readiness check before every diagnosis.

@@ -10,6 +10,7 @@ from dataclasses import asdict
 
 from reliagent.engine import collect, diagnose, readiness
 from reliagent.readers.prometheus import PrometheusReader
+from reliagent.topology import diagnose_workloads, discover
 
 
 def _reader(prometheus_url: str | None) -> PrometheusReader:
@@ -38,11 +39,23 @@ def build():
         return readiness(collect(_reader(prometheus_url), selector))
 
     @mcp.tool(annotations=read_only)
-    def diagnose_inference(selector: str = "", prometheus_url: str | None = None) -> dict:
+    def diagnose_inference(selector: str = "", by_workload: bool = False, prometheus_url: str | None = None) -> dict:
         """Find the root cause of slow or failing LLM inference. Reads inference
-        server and GPU signals, evaluates deterministic rules, and returns findings
-        with the evidence values, a confidence score and next checks."""
+        server, GPU and container signals, evaluates deterministic rules, and
+        returns findings with the evidence values, a confidence score and next
+        checks. Set by_workload to run the rules once per model server pod, so
+        each finding names one pod, its GPUs and its node."""
+        if by_workload:
+            return diagnose_workloads(_reader(prometheus_url), selector)
         return diagnose(_reader(prometheus_url), selector)
+
+    @mcp.tool(annotations=read_only)
+    def list_workloads(selector: str = "", prometheus_url: str | None = None) -> dict:
+        """List the model server pods the selector matches, with the inference
+        engine, model, node and GPUs (index, UUID, PCI bus ID) of each. A pod
+        appears even if it crashed before serving metrics, as long as a GPU is
+        assigned to it."""
+        return {"workloads": [asdict(w) for w in discover(_reader(prometheus_url), selector)]}
 
     @mcp.tool(annotations=read_only)
     def signal_snapshot(selector: str = "", prometheus_url: str | None = None) -> dict:

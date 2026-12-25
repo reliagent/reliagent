@@ -9,7 +9,7 @@ pytest.importorskip("mcp")
 
 from reliagent import mcp_server
 
-TOOLS = {"readiness_check", "diagnose_inference", "signal_snapshot"}
+TOOLS = {"readiness_check", "diagnose_inference", "signal_snapshot", "list_workloads"}
 
 # The idle-GPU case from the engine tests: a long queue on a mostly idle GPU.
 QUEUE_IDLE_GPU = {
@@ -19,7 +19,12 @@ QUEUE_IDLE_GPU = {
 }
 
 
+POD = "summarizer-7b9c5d8f4-h6r2m"
+
+
 class FakeReader:
+    """Scalars by metric name; one model server pod on GPU 0 for topology."""
+
     def __init__(self, values):
         self.values = values
 
@@ -28,6 +33,13 @@ class FakeReader:
             if metric in promql:
                 return value
         return None
+
+    def series(self, promql):
+        if "vllm:num_requests_running" in promql:
+            return [({"namespace": "llm", "pod": POD, "model_name": "m"}, 1)]
+        if "DCGM_FI_DEV_GPU_UTIL" in promql:
+            return [({"namespace": "llm", "pod": POD, "gpu": "0", "UUID": "GPU-1", "Hostname": "node-a"}, 12)]
+        return []
 
 
 @pytest.fixture
@@ -66,3 +78,17 @@ def test_diagnose_inference_finds_queue_with_idle_gpu(server):
 def test_signal_snapshot_returns_values_and_sources(server):
     out = call(server, "signal_snapshot")
     assert out["inference.queue_waiting"] == {"signal": "inference.queue_waiting", "value": 212, "source": "vllm"}
+
+
+def test_list_workloads_maps_pod_to_gpu_and_node(server):
+    out = call(server, "list_workloads", selector='namespace="llm"')
+    (w,) = out["workloads"]
+    assert (w["pod"], w["node"], w["engine"]) == (POD, "node-a", "vllm")
+    assert [g["index"] for g in w["gpus"]] == ["0"]
+
+
+def test_diagnose_inference_by_workload_scopes_findings_to_one_pod(server):
+    out = call(server, "diagnose_inference", selector='namespace="llm"', by_workload=True)
+    (w,) = out["workloads"]
+    assert w["pod"] == POD
+    assert "cross.queue_with_idle_gpu" in json.dumps(w["findings"])

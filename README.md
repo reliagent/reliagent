@@ -40,6 +40,8 @@ Three tools, all read-only: `readiness_check`, `diagnose_inference` and `signal_
 |---|---|---|
 | `RELIAGENT_PROMETHEUS_URL` | `http://localhost:9090` | Prometheus-compatible API to query |
 
+Transport is stdio: the server runs on your machine as a child of your MCP client, so it has no network listener, login or rate limit of its own. Access control is your Prometheus endpoint's. It sends no telemetry; see [PRIVACY.md](PRIVACY.md).
+
 The server reads no other environment variables. `PORT`, `SERVED_MODEL_NAME`, `PROFILE_PATH` and `NODE_NAME` belong to the benchmark stub in `bench/stub/`, not the server.
 
 Client configuration:

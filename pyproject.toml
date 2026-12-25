@@ -8,6 +8,12 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 dependencies = ["pyyaml>=6"]
 
+[project.urls]
+Homepage = "https://reliagent.io"
+Repository = "https://github.com/reliagent/reliagent"
+Issues = "https://github.com/reliagent/reliagent/issues"
+Privacy = "https://github.com/reliagent/reliagent/blob/main/PRIVACY.md"
+
 [project.optional-dependencies]
 mcp = ["mcp>=2,<3"]
 dev = ["pytest>=8", "ruff>=0.5"]

@@ -29,6 +29,30 @@ reliagent diagnose --prometheus http://prometheus:9090 --selector 'namespace="ll
 RELIAGENT_PROMETHEUS_URL=http://prometheus:9090 reliagent mcp
 ```
 
+## MCP server
+
+Three tools, all read-only: `readiness_check`, `diagnose_inference` and `signal_snapshot`. Each declares `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true` and `openWorldHint: false`. They only send PromQL queries to your metrics backend.
+
+| Environment variable | Default | Purpose |
+|---|---|---|
+| `RELIAGENT_PROMETHEUS_URL` | `http://localhost:9090` | Prometheus-compatible API to query |
+
+The server reads no other environment variables. `PORT`, `SERVED_MODEL_NAME`, `PROFILE_PATH` and `NODE_NAME` belong to the benchmark stub in `bench/stub/`, not the server.
+
+Client configuration:
+
+```json
+{
+  "mcpServers": {
+    "reliagent": {
+      "command": "reliagent",
+      "args": ["mcp"],
+      "env": {"RELIAGENT_PROMETHEUS_URL": "http://prometheus:9090"}
+    }
+  }
+}
+```
+
 ## Layout
 
 | Path | What it holds |

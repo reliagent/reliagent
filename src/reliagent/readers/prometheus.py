@@ -11,6 +11,7 @@ import json
 import math
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
 
 class PrometheusReader:
@@ -58,3 +59,11 @@ class PrometheusReader:
         if body.get("status") != "success":
             raise RuntimeError(f"Prometheus error: {body.get('error', body)}")
         return body["data"]["result"]
+
+
+def parse_time(value: str | float) -> float:
+    """Unix seconds or RFC 3339, such as 2026-12-20T10:00:00Z, to Unix seconds."""
+    try:
+        return float(value)
+    except ValueError:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()

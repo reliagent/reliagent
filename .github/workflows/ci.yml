@@ -21,9 +21,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev,mcp]"
       - name: Install Prometheus
         run: |
           curl -sSfL "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz" | tar xz
           echo "$PWD/prometheus-${PROMETHEUS_VERSION}.linux-amd64" >> "$GITHUB_PATH"
       - run: python bench/replay.py
+      - name: Agent path (MCP over streamable HTTP)
+        run: python bench/agent_check.py
+      - name: Container image builds
+        run: docker build -t reliagent:ci .

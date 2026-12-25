@@ -1,0 +1,87 @@
+# Reliagent MCP server in a cluster, for HolmesGPT and kagent.
+# Read-only: it sends PromQL to one Prometheus and nothing else. HTTP has no
+# login, so the NetworkPolicy below decides who can call it.
+#
+# Before applying, set:
+#   1. RELIAGENT_PROMETHEUS_URL to your Prometheus.
+#   2. The agent namespaces in the NetworkPolicy (holmes and kagent here).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: reliagent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reliagent-mcp
+  namespace: reliagent
+  labels: {app: reliagent-mcp}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: reliagent-mcp}
+  template:
+    metadata:
+      labels: {app: reliagent-mcp}
+    spec:
+      automountServiceAccountToken: false  # it never calls the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: reliagent
+          image: ghcr.io/reliagent/reliagent:0.2.0
+          args:
+            - mcp
+            - --transport=http
+            - --host=0.0.0.0
+            - --port=8000
+            # Host headers to accept (DNS rebinding protection): the Service names.
+            - --allowed-host=reliagent-mcp:*
+            - --allowed-host=reliagent-mcp.reliagent:*
+            - --allowed-host=reliagent-mcp.reliagent.svc:*
+            - --allowed-host=reliagent-mcp.reliagent.svc.cluster.local:*
+          env:
+            - name: RELIAGENT_PROMETHEUS_URL
+              value: http://prometheus-operated.monitoring.svc:9090
+          ports:
+            - {name: mcp, containerPort: 8000}
+          readinessProbe:
+            tcpSocket: {port: mcp}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reliagent-mcp
+  namespace: reliagent
+spec:
+  selector: {app: reliagent-mcp}
+  ports:
+    - {name: mcp, port: 8000, targetPort: mcp}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: reliagent-mcp
+  namespace: reliagent
+spec:
+  podSelector:
+    matchLabels: {app: reliagent-mcp}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [holmes, kagent]
+      ports:
+        - {port: 8000}
